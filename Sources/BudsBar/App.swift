@@ -11,15 +11,18 @@ enum BudsBarApp {
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate // held weakly by NSApplication, so keep it alive below
-        app.setActivationPolicy(.accessory) // background app: no Dock icon until the window opens
+        // Stay a background app for good, even with the window open. macOS keeps the panels
+        // of a normal Dock app on the desktop, so over a full-screen video the menu bar
+        // panel would open out of sight.
+        app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }
     }
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = BudsModel()
-    private let popover = NSPopover()
+    private var popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var window: NSWindow?
     private var changes: AnyCancellable?
@@ -27,9 +30,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.mainMenu = makeMenu()
-        popover.behavior = .transient
-        popover.contentViewController = makePanel()
-
         changes = model.objectWillChange
             .receive(on: RunLoop.main) // the new values are in place by the next pass
             .sink { [weak self] _ in self?.updateStatusItem() }
@@ -51,10 +51,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showWindow()
         return false
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        NSApplication.shared.setActivationPolicy(.accessory)
     }
 
     // MARK: Menu bar icon
@@ -83,12 +79,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func togglePopover(_ sender: NSStatusBarButton) {
-        if popover.isShown {
-            popover.performClose(sender)
-        } else {
-            popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
-            popover.contentViewController?.view.window?.makeKey()
-        }
+        // "Shown" is not enough: it can be shown on another Space, where nobody sees it.
+        let isVisibleHere = popover.isShown
+            && popover.contentViewController?.view.window?.isOnActiveSpace == true
+        popover.close()
+        if isVisibleHere { return }
+
+        // A new popover each time, because a reused one can stay tied to its first Space.
+        popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = makePanel()
+        popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+        let window = popover.contentViewController?.view.window
+        window?.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window?.makeKey()
     }
 
     // MARK: Window
@@ -105,12 +109,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             new.title = "BudsBar"
             new.styleMask = [.titled, .closable, .miniaturizable]
             new.isReleasedWhenClosed = false
-            new.delegate = self
+            new.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             new.center()
             self.window = new
             return new
         }()
-        NSApplication.shared.setActivationPolicy(.regular) // so Cmd-Tab can find the window
         NSApplication.shared.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
     }
