@@ -5,6 +5,8 @@ iPhone, but not for the Mac.
 
 Unofficial project, not affiliated with or endorsed by Motorola.
 
+<img src="docs/panel.png" width="320" alt="BudsBar panel showing battery levels, listening time left, noise control and sound settings">
+
 ## What it does
 
 - Battery level for each bud and the case, with low-battery alerts
@@ -45,6 +47,9 @@ If you see battery levels, build and install the app:
     ./scripts/make-app.sh
     ditto BudsBar.app /Applications/BudsBar.app
     open /Applications/BudsBar.app
+
+To have it ready after every restart, open **Settings** in the panel and turn on
+**Start BudsBar at login**. It stays in the background until your earbuds connect.
 
 Allow Bluetooth when macOS asks. AI suggestions need macOS 26 with Apple Intelligence
 turned on; without it, BudsBar uses simple keyword rules.
