@@ -1,0 +1,5 @@
+.build/
+BudsBar.app/
+.DS_Store
+# Probe output can contain serial numbers and Bluetooth addresses
+*.txt
