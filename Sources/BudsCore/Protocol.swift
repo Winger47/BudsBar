@@ -29,6 +29,15 @@ public enum Opcode {
 public enum NoiseMode: UInt8, CaseIterable {
     case off = 0, cancelling = 1, transparency = 2
 
+    /// The order the keyboard shortcut steps through.
+    public var next: NoiseMode {
+        switch self {
+        case .off: return .cancelling
+        case .cancelling: return .transparency
+        case .transparency: return .off
+        }
+    }
+
     public var title: String {
         switch self {
         case .off: return "Off"

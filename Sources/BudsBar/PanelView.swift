@@ -27,6 +27,12 @@ struct PanelView: View {
                         Divider()
                         saver
                         Toggle("Alert me at 20% and 10%", isOn: $model.alertsWhenLow).toggleStyle(.switch)
+                        Toggle("Ctrl + Option + N changes noise control", isOn: $model.usesHotKey)
+                            .toggleStyle(.switch)
+                        if model.hotKeyFailed {
+                            Text("Another app is probably using this shortcut.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         Divider()
                         startupToggles
                     }
@@ -122,7 +128,9 @@ struct PanelView: View {
     private func timeLeftDetail(_ now: BatteryEstimator.Estimate, _ noiseOn: Bool) -> String {
         var parts: [String] = []
         if let drain = model.currentDrain { parts.append("Using about \(Int(drain.rounded()))% an hour now.") }
-        parts.append("\(now.isRightBud ? "Right" : "Left") bud runs out first.")
+        let side = now.isRightBud ? "right" : "left"
+        parts.append(model.buds.isLeftInUse && model.buds.isRightInUse
+            ? "The \(side) bud runs out first." : "Only the \(side) bud is in use.")
         if noiseOn, let off = model.timeLeft(noiseControl: false), off.hours > now.hours {
             parts.append("With noise control off: about \(BatteryEstimator.text(hours: off.hours)).")
         }

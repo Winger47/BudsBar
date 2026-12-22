@@ -38,6 +38,17 @@ final class BudsModel: ObservableObject {
         }
     }
     @Published private(set) var loginProblem: String?
+    @Published var usesHotKey = UserDefaults.standard.object(forKey: "hotKey") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(usesHotKey, forKey: "hotKey")
+            updateHotKey()
+        }
+    }
+    @Published private(set) var hotKeyFailed = false
+    private var hotKey: HotKey?
+    /// The mode just chosen with the shortcut, shown in the menu bar for a moment.
+    @Published private(set) var chosenNoise: NoiseMode?
+    private var chosenVersion = 0
     @Published var showsSuggestions = false
     @Published var showsSettings = false
 
@@ -98,6 +109,7 @@ final class BudsModel: ObservableObject {
            let saved = try? JSONDecoder().decode(BatteryEstimator.self, from: data) {
             estimator = saved
         }
+        updateHotKey()
         refreshDevices()
         watcher = ConnectionWatcher { [weak self] in self?.refreshDevices() }
         // Kept as a safety net, and to pace retries and battery measurements.
@@ -140,12 +152,36 @@ final class BudsModel: ObservableObject {
     /// Shows one bud when only one is in use, and nothing at all when disconnected.
     var menuBarLook: MenuBarLook? {
         guard isConnected else { return nil }
+        if let mode = chosenNoise { return .init(symbols: ["earbuds"], title: " " + mode.title) }
         func percent(_ b: Battery?) -> String { b.map { " \($0.percent)%" } ?? "" }
         switch (buds.isLeftInUse, buds.isRightInUse) {
         case (true, false): return .init(symbols: ["earbud.left", "earbuds"], title: " L" + percent(buds.left))
         case (false, true): return .init(symbols: ["earbud.right", "earbuds"], title: " R" + percent(buds.right))
         case (true, true): return .init(symbols: ["earbuds"], title: lowestBattery.map { " \($0)%" } ?? "")
         case (false, false): return .init(symbols: ["earbuds"], title: "")
+        }
+    }
+
+    private func updateHotKey() {
+        hotKey = nil // release the old one first, or registering again fails
+        if usesHotKey { hotKey = HotKey(controlOptionN: { [weak self] in self?.stepNoise() }) }
+        hotKeyFailed = usesHotKey && hotKey == nil
+    }
+
+    /// Off, noise cancelling, transparency, off...
+    private func stepNoise() {
+        // Continue from the last choice, so quick presses do not wait for the buds to answer.
+        guard case .ready = status, let current = chosenNoise ?? buds.noise else {
+            NSSound.beep()
+            return
+        }
+        let mode = current.next
+        chosenNoise = mode
+        chosenVersion += 1
+        let version = chosenVersion
+        send(.setNoise(mode))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            if self?.chosenVersion == version { self?.chosenNoise = nil }
         }
     }
 

@@ -10,7 +10,7 @@ Unofficial project, not affiliated with or endorsed by Motorola.
 ## What it does
 
 - Battery level for each bud and the case, with low-battery alerts
-- Noise control: off, noise cancelling, transparency
+- Noise control: off, noise cancelling, transparency, also with Control + Option + N in any app
 - Sound: 10-band equalizer, ready-made presets, and the presets built into the buds
 - Volume boost, game mode, in-ear detection
 - Battery saver that turns off the costly settings and restores them later

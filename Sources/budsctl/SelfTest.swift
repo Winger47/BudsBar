@@ -167,6 +167,8 @@ func runSelfTest() -> Bool {
     check("history survives saving", copy == aging)
     check("time text", BatteryEstimator.text(hours: 1.55) == "1h 35m" && BatteryEstimator.text(hours: 0.01) == "under 5 min")
 
+    check("shortcut steps through every noise mode", NoiseMode.off.next == .cancelling
+        && NoiseMode.off.next.next == .transparency && NoiseMode.off.next.next.next == .off)
     var worn = level(50, 12)
     check("both buds in use", worn.isLeftInUse && worn.isRightInUse)
     worn.apply(Frame(opcode: Opcode.inCaseChanged, payload: [1, 0]))
